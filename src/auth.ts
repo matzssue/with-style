@@ -16,6 +16,7 @@ export const {
     error: '/auth/error',
   },
   trustHost: true,
+  secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
   events: {
     async linkAccount({ user }) {
       await prisma.user.update({

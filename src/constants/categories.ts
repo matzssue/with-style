@@ -33,7 +33,7 @@ export const categoryCardsList = [
     links: shoesNavLinks,
   },
   {
-    title: 'accessiores',
+    title: 'Accessories',
     bgImage: '/images/accessories.webp',
     category: 'accessories',
     links: accessoriesNavLinks,

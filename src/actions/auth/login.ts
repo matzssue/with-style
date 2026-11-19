@@ -1,30 +1,34 @@
 'use server'
 
-import { LoginSchema, loginSchema } from '@/lib/schemas/auth-schema'
-
+import bcrypt from 'bcryptjs'
+import { AuthError } from 'next-auth'
 import { signIn } from '@/auth'
 import { DEFAULT_LOGIN_REDIRECT } from '@/routes'
-import { AuthError } from 'next-auth'
+import { LoginSchema, loginSchema } from '@/lib/schemas/auth-schema'
 import { getuserByEmail } from '@/data/user/user'
 import { generateVerificationToken } from '@/lib/auth/tokens'
-import { sendVerificationEmail } from '@/lib/auth/mail'
+import { emailAuthEnabled, sendVerificationEmail } from '@/lib/auth/mail'
+import { ActionResult } from '@/lib/action-result'
 
-export const login = async (values: LoginSchema) => {
+const invalidCredentials: ActionResult = { error: 'Invalid credentials' }
+
+export const login = async (
+  values: LoginSchema
+): Promise<ActionResult | undefined> => {
   const validatedFields = loginSchema.safeParse(values)
-
-  if (!validatedFields.success) {
-    return { error: 'Invalid fields!' }
-  }
+  if (!validatedFields.success) return { error: 'Invalid fields!' }
 
   const { email, password } = validatedFields.data
   const existingUser = await getuserByEmail(email)
 
-  if (!existingUser || !existingUser.email || !existingUser.password) {
-    return { error: 'Email does not exist!' }
-  }
-  // EMAIL VERIFICATION
+  if (!existingUser?.email || !existingUser.password) return invalidCredentials
 
   if (!existingUser.emailVerified) {
+    // Only resend the confirmation to someone who knows the password.
+    const passwordMatch = await bcrypt.compare(password, existingUser.password)
+    if (!passwordMatch) return invalidCredentials
+    if (!emailAuthEnabled()) return { error: 'Email not verified' }
+
     const verificationToken = await generateVerificationToken(
       existingUser.email
     )
@@ -43,18 +47,10 @@ export const login = async (values: LoginSchema) => {
     })
   } catch (error) {
     if (error instanceof AuthError) {
-      switch (error.type) {
-        case 'CredentialsSignin':
-          return {
-            error: 'Invalid credentials',
-          }
-        case 'CallbackRouteError':
-          return {
-            error: 'Invalid credentials',
-          }
-        default:
-          return { error: 'Something went wrong' }
-      }
+      return error.type === 'CredentialsSignin' ||
+        error.type === 'CallbackRouteError'
+        ? invalidCredentials
+        : { error: 'Something went wrong' }
     }
     throw error
   }

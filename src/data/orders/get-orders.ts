@@ -1,26 +1,27 @@
-'use server'
-
-import { orderTag } from '@/constants/revalidation-keys'
-import { fetchData } from '@/lib/helplers/fetchData'
-import { userRoutes } from '@/routes'
+import prisma from '@/lib/prisma'
+import { ITEMS_PER_PAGE } from '@/constants/pages'
+import { requireUser } from '@/lib/auth/guards'
+import { mapOrders } from '@/lib/helplers/mapOrders'
 import { OrdersData } from '@/types/orders'
-import { headers } from 'next/headers'
-
-type QueryParams = {
-  page?: string
-  userId?: string
-}
 
 export const getOrders = async (page: number): Promise<OrdersData> => {
-  const queryParams: QueryParams = {}
+  const user = await requireUser()
+  const pageNumber = Math.max(1, Math.floor(page) || 1)
+  const where = { userId: user.id }
 
-  if (page) queryParams.page = page.toString()
+  const [orders, count] = await Promise.all([
+    prisma.order.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: ITEMS_PER_PAGE,
+      skip: (pageNumber - 1) * ITEMS_PER_PAGE,
+      include: { products: { include: { product: true } } },
+    }),
+    prisma.order.count({ where }),
+  ])
 
-  const order = await fetchData<OrdersData>(`api/${userRoutes.orders}`, {
-    queryParams: queryParams,
-    headers: new Headers(headers()),
-    next: { tags: [orderTag] },
-  })
-
-  return order
+  return {
+    data: orders.map(mapOrders),
+    metadata: { totalPages: Math.ceil(count / ITEMS_PER_PAGE) },
+  }
 }

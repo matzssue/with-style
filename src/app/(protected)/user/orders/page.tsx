@@ -12,9 +12,10 @@ type WishlistSearchParams = {
 export default async function Orders({
   searchParams,
 }: {
-  searchParams: WishlistSearchParams
+  searchParams: Promise<WishlistSearchParams>
 }) {
-  const pageNumber = Number(searchParams.page || 1)
+  const { page } = await searchParams
+  const pageNumber = Number(page || 1)
 
   const { data, metadata } = await getOrders(pageNumber)
 

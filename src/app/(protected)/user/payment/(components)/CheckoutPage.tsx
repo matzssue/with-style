@@ -11,6 +11,7 @@ import { PaymentData } from '@/types/products'
 import { useCartStore } from '@/store/useCartStore'
 import { pay } from '@/actions/cart/pay'
 import { FormFieldInput } from '@/components/Inputs/FormFieldInput'
+import { toast } from 'sonner'
 
 export const CheckoutPage = () => {
   const { cart, totalPrice } = useCartStore((store) => store)
@@ -42,7 +43,11 @@ export const CheckoutPage = () => {
       products: products,
     }
 
-    await pay(paymentData)
+    try {
+      await pay(paymentData)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Payment failed')
+    }
   }
 
   return (
@@ -102,7 +107,10 @@ export const CheckoutPage = () => {
             />
           </div>
         </div>
-        <Button className='w-full text-center'>{`Pay ${totalPrice} $`}</Button>
+        <Button
+          className='w-full text-center'
+          disabled={form.formState.isSubmitting || cart.length === 0}
+        >{`Pay ${totalPrice.toFixed(2)} $`}</Button>
       </form>
     </Form>
   )

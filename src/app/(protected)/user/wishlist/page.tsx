@@ -4,12 +4,12 @@ type WishlistSearchParams = {
   page: string
 }
 
-export default function Wishlist({
+export default async function Wishlist({
   searchParams,
 }: {
-  searchParams: WishlistSearchParams
+  searchParams: Promise<WishlistSearchParams>
 }) {
-  const currentPage = searchParams.page
+  const { page: currentPage } = await searchParams
 
   return (
     <section className='mx-[10%] max-md:py-6'>

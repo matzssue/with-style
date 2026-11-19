@@ -1,11 +1,13 @@
-import { Subcategory } from '@/constants/categories'
-import { fetchData } from '@/lib/helplers/fetchData'
-import { publicRoutes } from '@/routes'
+'use server'
 
-export const getSubcategoryTitles = async () => {
-  const subcategoryTitles = await fetchData<Subcategory[]>(
-    `api/${publicRoutes.products}/subcategory/titles`
-  )
+import prisma from '@/lib/prisma'
 
-  return subcategoryTitles
+export const getSubcategoryTitles = async (): Promise<string[]> => {
+  const rows = await prisma.product.findMany({
+    where: { subcategory: { not: null } },
+    distinct: ['subcategory'],
+    select: { subcategory: true },
+  })
+
+  return rows.flatMap((row) => (row.subcategory ? [row.subcategory] : []))
 }

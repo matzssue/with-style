@@ -1,26 +1,30 @@
 'use server'
+
 import { getuserByEmail } from '@/data/user/user'
-import { sendPasswordResetEmail } from '@/lib/auth/mail'
+import {
+  emailAuthDisabledError,
+  emailAuthEnabled,
+  sendPasswordResetEmail,
+} from '@/lib/auth/mail'
 import { EmailSchema, emailSchema } from '@/lib/schemas/auth-schema'
 import { generateResetPasswordToken } from '@/lib/auth/tokens'
 
 export const reset = async (values: EmailSchema) => {
+  if (!emailAuthEnabled()) return emailAuthDisabledError
   const validatedFields = emailSchema.safeParse(values)
-  if (!validatedFields.success) {
-    return { error: 'Invalid email!' }
-  }
+  if (!validatedFields.success) return { error: 'Invalid email!' }
+
   const { email } = validatedFields.data
-
   const existingUser = await getuserByEmail(email)
-  if (!existingUser) {
-    return { error: 'Email not found!' }
+
+  // Same answer for unknown emails, so the form cannot be used to probe accounts.
+  if (existingUser?.password && existingUser.role !== 'TEST') {
+    const passwordResetToken = await generateResetPasswordToken(email)
+    await sendPasswordResetEmail(
+      passwordResetToken.email,
+      passwordResetToken.token
+    )
   }
 
-  const passwordResetToken = await generateResetPasswordToken(email)
-  await sendPasswordResetEmail(
-    passwordResetToken.email,
-    passwordResetToken.token
-  )
-
-  return { success: 'Email  email sent' }
+  return { success: 'If the account exists, a reset email was sent' }
 }

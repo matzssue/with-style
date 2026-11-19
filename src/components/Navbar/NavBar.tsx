@@ -33,14 +33,13 @@ export function NavBar() {
       <NavigationMenu className='hidden lg:flex '>
         <NavigationMenuList>
           <NavigationMenuItem>
-            <Link href='/' legacyBehavior passHref>
-              <NavigationMenuLink
-                style={{ fontSize: '24px' }}
-                className={navigationMenuTriggerStyle()}
-              >
-                Home
-              </NavigationMenuLink>
-            </Link>
+            <NavigationMenuLink
+              asChild
+              style={{ fontSize: '24px' }}
+              className={navigationMenuTriggerStyle()}
+            >
+              <Link href='/'>Home</Link>
+            </NavigationMenuLink>
           </NavigationMenuItem>
           <NavigationMenuItem>
             <NavigationMenuTrigger style={{ fontSize: '24px' }}>

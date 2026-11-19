@@ -1,4 +1,5 @@
 import { getOrder } from '@/data/orders/get-order'
+import { notFound } from 'next/navigation'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -11,10 +12,11 @@ import { OrderDetails } from '../../../../(components)/Orders/OrderDetails'
 export default async function Page({
   params,
 }: {
-  params: { orderId: string }
+  params: Promise<{ orderId: string }>
 }) {
-  const { orderId } = params
+  const { orderId } = await params
   const order = await getOrder(orderId)
+  if (!order) notFound()
 
   return (
     <section className='my-5 flex items-center justify-center px-2 py-5'>

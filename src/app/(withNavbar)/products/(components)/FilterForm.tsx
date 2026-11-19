@@ -45,7 +45,6 @@ const defaultFormValues = {
 export const FilterForm = () => {
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const [productsType, setProductsType] = useState<string[] | null>(null)
   const [subcategories, setSubcategories] = useState<string[]>([])
   const [error, setError] = useState<string | null>()
 
@@ -59,7 +58,7 @@ export const FilterForm = () => {
       try {
         const data: string[] = await getSubcategoryTitles()
         setSubcategories([defaultSubcategory, ...data])
-      } catch (err) {
+      } catch {
         setError('Error fetching subcategory titles')
       }
     }
@@ -78,15 +77,11 @@ export const FilterForm = () => {
     []
   )
 
-  useEffect(() => {
-    if (pathname.includes('shoes')) {
-      setProductsType([defaultSize, ...shoesSizeData])
-    } else if (pathname.includes('accessories')) {
-      setProductsType([defaultSize])
-    } else {
-      setProductsType([defaultSize, ...sizes])
-    }
-  }, [pathname])
+  const productsType = useMemo(() => {
+    if (pathname.includes('shoes')) return [defaultSize, ...shoesSizeData]
+    if (pathname.includes('accessories')) return [defaultSize]
+    return [defaultSize, ...sizes]
+  }, [pathname, shoesSizeData])
 
   const form = useForm<FilterProductsSchema>({
     resolver: zodResolver(filterProductsSchema),
@@ -143,7 +138,7 @@ export const FilterForm = () => {
             control={form.control}
             label='Size'
             name='size'
-            selectItems={productsType ?? []}
+            selectItems={productsType}
             placeholder='Select size'
             triggerClassname='w-[180px]'
           />

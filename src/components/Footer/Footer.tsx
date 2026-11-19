@@ -50,7 +50,7 @@ export const Footer = () => {
             <Link href={'#'}>Blog</Link>
           </li>
           <li>
-            <Link href={'#'}>Carrers</Link>
+            <Link href={'#'}>Careers</Link>
           </li>
           <li>
             <Link href={'#'}>Reviews</Link>

@@ -8,7 +8,7 @@ export const Categories = () => {
   return (
     <Fade className='w-full'>
       <section className='m-0 flex w-full  flex-col items-center justify-center overflow-hidden p-0  '>
-        <h2 className='my-5 w-full bg-secondary py-5 text-center text-4xl'>
+        <h2 className='my-5 w-full bg-secondary py-5 text-center text-4xl font-bold'>
           Select category
         </h2>
         <div className='flex w-5/6 justify-between gap-x-10 gap-y-5 bg-neutral-50 max-lg:flex-col max-lg:items-center max-lg:justify-center'>

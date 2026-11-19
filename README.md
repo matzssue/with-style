@@ -1,4 +1,4 @@
-![Logo](https://i.ibb.co/G9ffXns/Logo.png)
+![Logo](public/images/Logo.png)
 
 # With-style e-commerce
 
@@ -15,15 +15,19 @@ Password: test12345
 
 ## Installation
 
-Install my-project with npm or arn
+Requires Node.js 24 and PostgreSQL.
 
 ```bash
-  npm run dev
-  # or
-  yarn dev
+npm install
+cp .env.example .env      # fill in the values
+npm run db:migrate        # apply Prisma migrations
+npm run db:seed           # demo products, test account, optional admin
+npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+Stripe webhooks locally: `npm run stripe:listen` (Stripe CLI), then put the printed signing secret in `STRIPE_SECRET_WEBHOOK_KEY`.
 
 ## Instructions
 

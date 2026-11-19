@@ -1,7 +1,6 @@
-import NextAuth, { DefaultSession, Token } from 'next-auth'
-import { JWT, DefaultJWT } from 'next-auth/jwt'
-import { DefaultJWT } from 'next-auth/jwt'
-import { UserRole } from '@prisma/client'
+import type { DefaultSession } from 'next-auth'
+import type { UserRole } from '@prisma/client'
+import 'next-auth/jwt'
 
 declare module 'next-auth' {
   /**
@@ -18,7 +17,6 @@ declare module 'next-auth' {
 declare module 'next-auth/jwt' {
   /** Returned by the `jwt` callback and `getToken`, when using JWT sessions */
   interface JWT {
-    /** OpenID ID Token */
     role: UserRole
     isOauth: boolean
   }

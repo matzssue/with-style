@@ -88,14 +88,14 @@ export const EditProductForm = ({ product }: { product: Product }) => {
               name='price'
               label='Price'
               type='number'
-              placeholder={product.imgUrl}
+              placeholder={String(product.price)}
             />
             <FormFieldInput<ProductSchema>
               control={form.control}
               name='discountPercentage'
               label='Discount percentage'
               type='number'
-              placeholder={product.imgUrl}
+              placeholder='0'
             />
 
             <Button className='w-full' type='submit'>

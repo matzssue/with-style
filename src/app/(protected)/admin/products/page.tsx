@@ -10,10 +10,10 @@ type AdminProductsQuery = {
 export default async function ProductsAdmin({
   searchParams,
 }: {
-  searchParams: { page: string; search: string }
+  searchParams: Promise<AdminProductsQuery>
 }) {
-  const pageNumber = Number(searchParams.page || 1)
-  const { search } = searchParams
+  const { page, search } = await searchParams
+  const pageNumber = Number(page || 1)
   const queryParams: AdminProductsQuery = {
     page: pageNumber.toString(),
   }

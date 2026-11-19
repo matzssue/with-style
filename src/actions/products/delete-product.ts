@@ -1,27 +1,29 @@
 'use server'
 
-import { adminProductPath, productPath } from '@/constants/revalidation-keys'
-import { getCookies } from '@/lib/auth/sessionCookies'
-import { fetchData } from '@/lib/helplers/fetchData'
-import { adminRoutes } from '@/routes'
-import { FetchDataResponse } from '@/types/data'
+import prisma from '@/lib/prisma'
+import { requireAdmin } from '@/lib/auth/guards'
+import { ActionResult, toActionError } from '@/lib/action-result'
 import { revalidatePath } from 'next/cache'
 
-export const deleteProduct = async (productId: string) => {
-  const productData = await fetchData<FetchDataResponse>(
-    `api/${adminRoutes.product}/delete`,
-    {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        Cookie: getCookies(),
-      },
-      body: JSON.stringify({ productId }),
+export const deleteProduct = async (
+  productId: string
+): Promise<ActionResult> => {
+  try {
+    await requireAdmin()
+    if (typeof productId !== 'string' || !productId) {
+      return { error: 'Missing product' }
     }
-  )
 
-  revalidatePath(productPath)
-  revalidatePath(adminProductPath)
+    const ordered = await prisma.productInOrder.count({ where: { productId } })
+    if (ordered > 0) {
+      return { error: 'Product is part of existing orders and cannot be deleted' }
+    }
 
-  return productData
+    await prisma.product.delete({ where: { id: productId } })
+
+    revalidatePath('/', 'layout')
+    return { success: 'Product deleted' }
+  } catch (error) {
+    return toActionError(error, 'Failed to delete product')
+  }
 }

@@ -1,12 +1,4 @@
 import prisma from '@/lib/prisma'
 
-export const getAccountByUserId = async (userId: string) => {
-  try {
-    const account = await prisma.account.findFirst({
-      where: { userId },
-    })
-    return account
-  } catch {
-    null
-  }
-}
+export const getAccountByUserId = (userId: string) =>
+  prisma.account.findFirst({ where: { userId } })

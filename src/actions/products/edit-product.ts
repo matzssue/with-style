@@ -1,28 +1,28 @@
 'use server'
 
-import { productPath } from '@/constants/revalidation-keys'
-import { getCookies } from '@/lib/auth/sessionCookies'
-import { fetchData } from '@/lib/helplers/fetchData'
-import { adminRoutes } from '@/routes'
-import { FetchDataResponse } from '@/types/data'
-
-import { Product } from '@prisma/client'
+import prisma from '@/lib/prisma'
+import { requireAdmin } from '@/lib/auth/guards'
+import { ActionResult, toActionError } from '@/lib/action-result'
+import { productSchema } from '@/lib/schemas/product-schema'
 import { revalidatePath } from 'next/cache'
 
-export const editProduct = async (updatedProduct: Partial<Product>) => {
-  const productData = await fetchData<FetchDataResponse>(
-    `api/${adminRoutes.product}/edit`,
-    {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Cookie: getCookies(),
-      },
-      body: JSON.stringify(updatedProduct),
+export const editProduct = async (product: unknown): Promise<ActionResult> => {
+  try {
+    await requireAdmin()
+
+    const parsed = productSchema.safeParse(product)
+    if (!parsed.success) {
+      return { error: parsed.error.issues.map((e) => e.message).join(', ') }
     }
-  )
 
-  revalidatePath(productPath)
+    const { id, ...data } = parsed.data
+    if (!id) return { error: 'Missing product id' }
 
-  return productData
+    await prisma.product.update({ where: { id }, data })
+
+    revalidatePath('/', 'layout')
+    return { success: 'Product successfully edited' }
+  } catch (error) {
+    return toActionError(error, 'Failed to edit product')
+  }
 }

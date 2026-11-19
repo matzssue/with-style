@@ -1,112 +1,133 @@
-import Stripe from 'stripe'
 import { NextRequest, NextResponse } from 'next/server'
+import Stripe from 'stripe'
+import { z } from 'zod'
+import prisma from '@/lib/prisma'
 import { orderSchema } from '@/lib/schemas/auth-schema'
 import { currentUser } from '@/lib/auth/auth'
-import { AddOrderData, MergedProduct, PaymentData } from '@/types/products'
+import { MergedProduct } from '@/types/products'
 import { getProductsById } from '@/data/products/get-products-by-id'
 import { calculatePriceWithDiscount } from '@/lib/helplers/calculatePriceWithDiscount'
 import { createCheckoutSession } from '@/lib/create-checkout-session'
-import { addOrder } from '@/actions/orders/add-order'
+import { getServerStripe } from '@/lib/stripe'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string)
+const paymentSchema = z.object({
+  orderData: orderSchema,
+  products: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        count: z.number().int().min(1).max(99),
+        size: z.string().max(10).nullable(),
+      })
+    )
+    .min(1)
+    .max(50),
+})
+
+const getOrigin = (request: NextRequest) =>
+  process.env.NEXT_PUBLIC_VERCEL_DOMAIN ?? request.nextUrl.origin
 
 export async function POST(request: NextRequest) {
-  const paymentData = (await request.json()) as PaymentData
-  const productIds = paymentData.products.map((product) => product.productId)
-
   try {
     const user = await currentUser()
-
-    if (!user || !user.id) {
+    if (!user?.id) {
       return NextResponse.json(
         { error: 'User not authenticated' },
         { status: 401 }
       )
     }
 
-    const products = await getProductsById(productIds)
+    const stripe = getServerStripe()
 
-    const mergedProducts: MergedProduct[] = paymentData.products
-      .map((productItem) => {
-        const findProduct = products.find((p) => p.id === productItem.productId)
-        if (!findProduct) return null
+    const parsed = paymentSchema.safeParse(await request.json())
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues.map((e) => e.message).join(', ') },
+        { status: 400 }
+      )
+    }
+    const { orderData, products: cartItems } = parsed.data
 
-        const price = calculatePriceWithDiscount(
-          findProduct.price,
-          findProduct.discountPercentage
+    const products = await getProductsById(cartItems.map((p) => p.productId))
+
+    const mergedProducts: MergedProduct[] = []
+    for (const item of cartItems) {
+      const product = products.find((p) => p.id === item.productId)
+      if (!product) {
+        return NextResponse.json(
+          { error: 'Some products are no longer available' },
+          { status: 400 }
         )
-
-        return {
-          ...findProduct,
-          price: price ?? findProduct.price,
-          count: productItem.count,
-          size: productItem.size,
-        }
+      }
+      if (product.size.length > 0 && !product.size.includes(item.size ?? '')) {
+        return NextResponse.json(
+          { error: `Invalid size for ${product.name}` },
+          { status: 400 }
+        )
+      }
+      mergedProducts.push({
+        ...product,
+        price:
+          calculatePriceWithDiscount(
+            product.price,
+            product.discountPercentage
+          ) ?? product.price,
+        count: item.count,
+        size: item.size,
       })
-      .filter((item): item is MergedProduct => item !== null)
+    }
 
-    const totalSummary = mergedProducts.reduce(
-      (acc, product) => {
-        const productCount = product.count
-        const productPrice = product.price
-        const totalProductPrice = productPrice * productCount
+    const totalItems = mergedProducts.reduce((sum, p) => sum + p.count, 0)
+    const totalPrice =
+      Math.round(
+        mergedProducts.reduce((sum, p) => sum + p.price * p.count, 0) * 100
+      ) / 100
 
-        return {
-          totalCount: acc.totalCount + productCount,
-          totalPrice: acc.totalPrice + totalProductPrice,
-        }
+    const order = await prisma.order.create({
+      data: {
+        userId: user.id,
+        totalItems,
+        totalPrice,
+        shippingName: `${orderData.name} ${orderData.surname}`,
+        phoneNumber: orderData.phoneNumber,
+        city: orderData.city,
+        street: orderData.street,
+        number: orderData.number,
+        zip: orderData.zip,
+        paid: 'pending',
+        products: {
+          create: mergedProducts.flatMap((product) =>
+            Array.from({ length: product.count }, () => ({
+              size: product.size,
+              product: { connect: { id: product.id } },
+            }))
+          ),
+        },
       },
-      { totalCount: 0, totalPrice: 0 }
-    )
-
-    const { orderData } = paymentData
-    const validateOrder = orderSchema.safeParse(orderData)
-
-    if (validateOrder.error) {
-      return NextResponse.json(
-        { error: validateOrder.error.errors.map((e) => e.message).join(', ') },
-        { status: 400 }
-      )
-    }
-
-    const createOrderData: AddOrderData = {
-      name: orderData.name,
-      surname: orderData.surname,
-      city: orderData.city,
-      phoneNumber: orderData.phoneNumber,
-      number: orderData.number,
-      street: orderData.street,
-      zip: orderData.zip,
-      productsData: mergedProducts,
-      totalItems: totalSummary.totalCount,
-      totalPrice: totalSummary.totalPrice,
-      paid: 'pending',
-    }
-
-    const createOrder = await addOrder(createOrderData)
-
-    if (!createOrder) {
-      return NextResponse.json(
-        { message: 'Error while creating an order' },
-        { status: 400 }
-      )
-    }
-
-    const orderId = createOrder.orderId
+    })
 
     const checkoutSession = await createCheckoutSession(
       mergedProducts,
       stripe,
-      orderId
-    )
+      order.id,
+      getOrigin(request)
+    ).catch(async (error) => {
+      await prisma.order.delete({ where: { id: order.id } })
+      throw error
+    })
 
-    return NextResponse.json({ result: checkoutSession, ok: true })
+    return NextResponse.json({ url: checkoutSession.url })
   } catch (error) {
+    console.error(error)
     if (error instanceof Stripe.errors.StripeError) {
-      const { message } = error
-      return NextResponse.json({ message }, { status: error.statusCode })
+      return NextResponse.json(
+        { error: 'Payment provider error' },
+        { status: 502 }
+      )
     }
-
-    return new NextResponse('Internal Server', { status: 500 })
+    return NextResponse.json(
+      { error: 'Internal Server Error' },
+      { status: 500 }
+    )
   }
 }

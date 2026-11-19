@@ -3,12 +3,19 @@ import Logo from '@images/Logo.png'
 
 import Link from 'next/link'
 import { adminNavList } from '@/constants/navlist'
+import { redirect } from 'next/navigation'
 import { RoleWrapper } from '@/components/Auth/RoleWrapper'
-export default function AdminLayout({
+import { currentUser } from '@/lib/auth/auth'
+
+export default async function AdminLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const user = await currentUser()
+  if (!user) redirect('/auth/login')
+  if (user.role !== 'ADMIN') redirect('/')
+
   return (
     <RoleWrapper allowedRole={['ADMIN']}>
       <header className='flex min-h-[100px] bg-neutral-100 '>

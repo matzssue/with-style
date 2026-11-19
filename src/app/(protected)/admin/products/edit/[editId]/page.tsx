@@ -1,14 +1,16 @@
 import { getProduct } from '@/data/products/get-product'
+import { notFound } from 'next/navigation'
 
 import { EditProductForm } from '../../../(components)/EditProductForm'
 
 export default async function EditProduct({
   params,
 }: {
-  params: { editId: string }
+  params: Promise<{ editId: string }>
 }) {
-  const productId = params.editId
-  const product = await getProduct(productId)
+  const { editId } = await params
+  const product = await getProduct(editId)
+  if (!product) notFound()
 
   return <EditProductForm product={product} />
 }

@@ -97,12 +97,7 @@ export default function LoginForm() {
         {error && <Alert type='error'>{error}</Alert>}
         {success && <Alert type='success'>{success}</Alert>}
         {urlError && <Alert type='error'>{urlError}</Alert>}
-        <Button
-          asChild
-          className={cn(
-            'bg-transparent py-0 text-primary hover:bg-transparent hover:underline'
-          )}
-        >
+        <Button asChild variant='link' className='px-0'>
           <Link href={'/auth/register'}>New to our page? Register</Link>
         </Button>
       </form>
