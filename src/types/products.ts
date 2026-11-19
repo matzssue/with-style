@@ -35,6 +35,7 @@ export type AddOrderData = OrderSchema & {
 } & { totalPrice: number; totalItems: number } & { paid: PaymentStatus }
 
 export type ProductsQueryParams = {
+  search?: string
   category?: string
   type?: string
   size?: string

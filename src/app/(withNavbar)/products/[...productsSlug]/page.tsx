@@ -1,5 +1,3 @@
-import { Params } from 'next/dist/shared/lib/router/utils/route-matcher'
-
 import {
   ProductsData,
   ProductSearchParams,
@@ -18,14 +16,16 @@ import { getLinksForCategory } from '@/lib/helplers/getLinksForCategory'
 
 export default async function TypeProducts({
   params,
-  searchParams,
+  searchParams: props_searchParams,
 }: {
-  params: Params
-  searchParams: ProductSearchParams
+  params: Promise<{ productsSlug: string[] }>
+  searchParams: Promise<ProductSearchParams>
 }) {
+  const { productsSlug } = await params
+  const searchParams = await props_searchParams
   const pageNumber = Number(searchParams.page || 1)
-  const categorySlug = params.productsSlug[0]
-  const typeSlug = params.productsSlug[1]
+  const categorySlug = productsSlug[0]
+  const typeSlug = productsSlug[1]
 
   const queryParams: ProductsQueryParams = {}
   if (categorySlug) queryParams.category = categorySlug

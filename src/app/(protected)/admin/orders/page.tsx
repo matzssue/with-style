@@ -12,11 +12,10 @@ type OrdersSearchParams = {
 export default async function OrdersAdmin({
   searchParams,
 }: {
-  searchParams: OrdersSearchParams
+  searchParams: Promise<OrdersSearchParams>
 }) {
   const queryParams: OrdersSearchParams = {}
-  const page = searchParams.page
-  const { search } = searchParams
+  const { page, search } = await searchParams
 
   if (page) {
     queryParams.page = page
@@ -30,7 +29,7 @@ export default async function OrdersAdmin({
   return (
     <div>
       <AdminOrderList orders={orders} />
-      <Paginator page={page} totalPages={metadata.totalPages} />
+      <Paginator page={Number(page) || 1} totalPages={metadata.totalPages} />
     </div>
   )
 }

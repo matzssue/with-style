@@ -35,7 +35,7 @@ export const NewPasswordForm = () => {
     newPassword(values, token).then((data) => {
       setError(data?.error)
       setSuccess(data?.success)
-      toast('Password successfully changed')
+      if (data?.success) toast('Password successfully changed')
     })
   }
 

@@ -37,7 +37,7 @@ export const CartItemsCard = () => {
         </p>
         <Link
           href='/cart'
-          className='my-2 w-full  bg-secondary px-5 py-2 text-center text-white hover:opacity-90'
+          className='my-2 w-full  bg-secondary px-5 py-2 text-center text-primary hover:opacity-90'
         >
           Go to bag
         </Link>

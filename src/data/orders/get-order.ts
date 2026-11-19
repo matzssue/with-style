@@ -1,32 +1,18 @@
-import { getCookies } from '@/lib/auth/sessionCookies'
-import { fetchData } from '@/lib/helplers/fetchData'
-import { adminRoutes, userRoutes } from '@/routes'
+import prisma from '@/lib/prisma'
+import { requireAdmin, requireUser } from '@/lib/auth/guards'
+import { mapOrders } from '@/lib/helplers/mapOrders'
 import { OrderData } from '@/types/orders'
-
-type QueryParams = {
-  orderId?: string
-}
 
 export const getOrder = async (
   orderId: string,
   adminOrder: boolean = false
-): Promise<OrderData> => {
-  const queryParams: QueryParams = {}
+): Promise<OrderData | null> => {
+  const user = adminOrder ? await requireAdmin() : await requireUser()
 
-  if (orderId) queryParams.orderId = orderId
-
-  const selectedUrl = adminOrder
-    ? `api/${adminRoutes.orderDetails}/${orderId}`
-    : `api/${userRoutes.orderDetails}/${orderId}`
-
-  const order = await fetchData<OrderData>(selectedUrl, {
-    queryParams: queryParams,
-    headers: {
-      'Content-Type': 'application/json',
-      Cookie: getCookies(),
-    },
-    cache: 'no-cache',
+  const order = await prisma.order.findFirst({
+    where: adminOrder ? { id: orderId } : { id: orderId, userId: user.id },
+    include: { products: { include: { product: true } } },
   })
 
-  return order
+  return order ? mapOrders(order) : null
 }

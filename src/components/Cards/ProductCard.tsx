@@ -17,7 +17,7 @@ export const ProductCard = ({
   return (
     <li
       key={id}
-      className={`relative flex w-[300px] flex-col justify-between gap-5 rounded-md bg-secondary p-10 shadow-md  max-md:w-[250px] `}
+      className={`relative flex w-[300px] flex-col justify-between gap-5 rounded-md bg-secondary p-6 shadow-md  max-md:w-[250px] `}
     >
       {subcategory && (
         <span className='absolute -right-2 -top-2 rounded-sm border border-secondary bg-neutral-50 px-4 py-2 font-semibold'>
@@ -32,7 +32,7 @@ export const ProductCard = ({
       <Image
         height={300}
         width={200}
-        style={{ width: 'auto', height: 'auto', maxHeight: '320px' }}
+        className='aspect-[2/3] w-full rounded-sm object-cover'
         alt={name}
         src={imgUrl}
       />

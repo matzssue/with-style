@@ -1,50 +1,46 @@
 import Stripe from 'stripe'
 import { NextRequest } from 'next/server'
-import { headers } from 'next/headers'
-import { updateOrder } from '@/actions/orders/update-order'
+import prisma from '@/lib/prisma'
+import { getServerStripe } from '@/lib/stripe'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
+const handledEvents = new Set<Stripe.Event.Type>([
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+])
 
 export async function POST(request: NextRequest) {
-  const body = await request.text()
-  const endpointSecret = process.env.STRIPE_SECRET_WEBHOOK_KEY!
-  const sig = headers().get('stripe-signature') as string
+  const endpointSecret = process.env.STRIPE_SECRET_WEBHOOK_KEY
+  const signature = request.headers.get('stripe-signature')
+  if (!endpointSecret || !signature) {
+    return new Response('Webhook not configured', { status: 400 })
+  }
+
   let event: Stripe.Event
   try {
-    event = stripe.webhooks.constructEvent(body, sig, endpointSecret)
-  } catch (err) {
-    return new Response(`Webhook Error: ${err}`, {
-      status: 400,
-    })
+    event = getServerStripe().webhooks.constructEvent(
+      await request.text(),
+      signature,
+      endpointSecret
+    )
+  } catch {
+    return new Response('Invalid signature', { status: 400 })
   }
 
-  const eventType = event.type
-  if (
-    eventType !== 'checkout.session.completed' &&
-    eventType !== 'checkout.session.async_payment_succeeded'
-  )
-    return new Response('Server Error', {
-      status: 500,
-    })
+  // Stripe retries every non-2xx response, so unrelated events are acknowledged.
+  if (!handledEvents.has(event.type)) {
+    return new Response('Ignored', { status: 200 })
+  }
 
-  const session = event.data.object
+  const session = event.data.object as Stripe.Checkout.Session
   const orderId = session.metadata?.orderId
+  if (!orderId) return new Response('Missing order', { status: 400 })
 
-  if (!orderId)
-    return new Response('Order error', {
-      status: 400,
-    })
-
-  try {
-    if (session.payment_status === 'paid') {
-      updateOrder(orderId, { paid: 'paid' })
-    }
-    return new Response('Subscription added', {
-      status: 200,
-    })
-  } catch (error) {
-    return new Response('Server error', {
-      status: 500,
+  if (session.payment_status === 'paid') {
+    await prisma.order.updateMany({
+      where: { id: orderId },
+      data: { paid: 'paid' },
     })
   }
+
+  return new Response('OK', { status: 200 })
 }

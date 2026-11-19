@@ -1,4 +1,4 @@
-import prisma from '@/lib/prisma'
+import { notFound } from 'next/navigation'
 
 import { Accordion } from '@/components/ui/accordion'
 
@@ -12,21 +12,15 @@ import { CustomAccordionItem } from '@/components/Accordion/CustomAccordionItem'
 import { Loading } from '@/components/Loading/Loading'
 import { Suspense } from 'react'
 
-export async function generateStaticParams() {
-  const products = await prisma.product.findMany()
-  return products.map((product) => ({
-    productId: product.id,
-  }))
-}
-
 export default async function ProductPage({
-  params: { productId },
+  params,
 }: {
-  params: { productId: string }
+  params: Promise<{ productId: string }>
 }) {
+  const { productId } = await params
   const product = await getProduct(productId)
 
-  if (!product) return <div>Error while loading a product.</div>
+  if (!product) notFound()
 
   return (
     <section className='flex w-full items-center justify-center  p-5'>
@@ -37,7 +31,7 @@ export default async function ProductPage({
 
         <div className='flex  w-full flex-col gap-10'>
           <div className='flex flex-col gap-2'>
-            <h1 className='text-2xl font-bold text-secondary'>
+            <h1 className='text-3xl font-bold text-primary'>
               {product.name}
             </h1>
             <p className='italic'>{product.type}</p>

@@ -1,20 +1,4 @@
-import { fetchData } from '@/lib/helplers/fetchData'
-import { publicRoutes } from '@/routes'
-import { Product } from '@prisma/client'
+import prisma from '@/lib/prisma'
 
-export const getProductsById = async (
-  productIds: string[]
-): Promise<Product[]> => {
-  const querySearch = {
-    productIds: productIds.join(','),
-  }
-
-  const product = await fetchData<Product[]>(
-    `api/${publicRoutes.products}/id`,
-    {
-      queryParams: querySearch,
-    }
-  )
-
-  return product
-}
+export const getProductsById = (productIds: string[]) =>
+  prisma.product.findMany({ where: { id: { in: productIds } } })

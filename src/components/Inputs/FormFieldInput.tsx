@@ -38,13 +38,14 @@ export const FormFieldInput = <T extends FieldValues>({
           <FormControl>
             <Input
               {...field}
+              value={field.value ?? ''}
               type={type}
               placeholder={placeholder}
-              onChange={(e) =>
-                field.onChange(
-                  type === 'number' ? Number(e.target.value) : e.target.value
-                )
-              }
+              onChange={(e) => {
+                const { value } = e.target
+                if (type !== 'number') return field.onChange(value)
+                field.onChange(value === '' ? null : Number(value))
+              }}
               {...props}
             />
           </FormControl>

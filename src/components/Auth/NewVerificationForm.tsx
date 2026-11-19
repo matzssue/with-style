@@ -1,54 +1,42 @@
 'use client'
 
-import { newVerification } from '@/lib/auth/new-verification'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { newVerification } from '@/lib/auth/new-verification'
 import Alert from '../Alert/Alert'
 import { Loading } from '../Loading/Loading'
 import { Button } from '../ui/button'
-import { Link } from 'lucide-react'
+
+type VerificationResult = { success?: string; error?: string }
 
 export const NewVerificationForm = () => {
-  const [error, setError] = useState<string | undefined>()
-  const [success, setSuccess] = useState<string | undefined>()
-  const searchParams = useSearchParams()
-
-  const token = searchParams.get('token')
-
-  const onSubmit = useCallback(() => {
-    if (success || error) return
-    if (!token) {
-      setError('No token')
-      return
-    }
-    newVerification(token)
-      .then((data) => {
-        setSuccess(data.success)
-        setError(data.error)
-      })
-      .catch(() => {
-        setError('Something went wrong!')
-      })
-  }, [token, success, error])
+  const token = useSearchParams().get('token')
+  const [result, setResult] = useState<VerificationResult | null>(null)
+  // Tokens are single-use; StrictMode runs effects twice in development.
+  const requested = useRef(false)
 
   useEffect(() => {
-    onSubmit()
-  }, [onSubmit])
+    if (!token || requested.current) return
+    requested.current = true
+    newVerification(token)
+      .then(setResult)
+      .catch(() => setResult({ error: 'Something went wrong!' }))
+  }, [token])
+
+  const { success, error } = token ? (result ?? {}) : { error: 'No token' }
 
   return (
-    <div>
-      <p>Verification</p>
+    <div className='flex flex-col items-center gap-4'>
+      <p className='text-xl font-semibold'>Verification</p>
       {!success && !error && <Loading />}
       {error && <Alert type='error'>{error}</Alert>}
       {success && <Alert type='success'>{success}</Alert>}
-      {error ||
-        (success && (
-          <Button asChild>
-            <Link href={`${process.env.NEXT_PUBLIC_VERCEL_DOMAIN}/auth/login`}>
-              Go to login page
-            </Link>
-          </Button>
-        ))}
+      {(success || error) && (
+        <Button asChild>
+          <Link href='/auth/login'>Go to login page</Link>
+        </Button>
+      )}
     </div>
   )
 }

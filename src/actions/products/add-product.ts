@@ -1,30 +1,26 @@
 'use server'
 
-import { productPath } from '@/constants/revalidation-keys'
-import { getCookies } from '@/lib/auth/sessionCookies'
-import { fetchData } from '@/lib/helplers/fetchData'
-import { adminRoutes } from '@/routes'
-import { FetchDataResponse } from '@/types/data'
-
-import { Product } from '@prisma/client'
+import prisma from '@/lib/prisma'
+import { requireAdmin } from '@/lib/auth/guards'
+import { ActionResult, toActionError } from '@/lib/action-result'
+import { productSchema } from '@/lib/schemas/product-schema'
 import { revalidatePath } from 'next/cache'
 
-type AddProductData = Omit<Product, 'id'>
+export const addProduct = async (product: unknown): Promise<ActionResult> => {
+  try {
+    await requireAdmin()
 
-export const addProduct = async (product: AddProductData) => {
-  const productData = await fetchData<FetchDataResponse>(
-    `api/${adminRoutes.product}/add`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Cookie: getCookies(),
-      },
-      body: JSON.stringify(product),
+    const parsed = productSchema.safeParse(product)
+    if (!parsed.success) {
+      return { error: parsed.error.issues.map((e) => e.message).join(', ') }
     }
-  )
 
-  revalidatePath(productPath)
+    const { id: _id, ...data } = parsed.data
+    await prisma.product.create({ data: { ...data, size: data.size ?? [] } })
 
-  return productData
+    revalidatePath('/', 'layout')
+    return { success: 'Product successfully created' }
+  } catch (error) {
+    return toActionError(error, 'Failed to add product')
+  }
 }

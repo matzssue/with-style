@@ -1,34 +1,27 @@
 'use server'
 
-import {
-  categoryTag,
-  typeTag,
-  wishlistTag,
-} from '@/constants/revalidation-keys'
-import { getCookies } from '@/lib/auth/sessionCookies'
-import { fetchData } from '@/lib/helplers/fetchData'
-import { userRoutes } from '@/routes'
-import { FetchDataResponse } from '@/types/data'
-import { revalidateTag } from 'next/cache'
+import prisma from '@/lib/prisma'
+import { requireUser } from '@/lib/auth/guards'
+import { ActionResult, toActionError } from '@/lib/action-result'
+import { revalidatePath } from 'next/cache'
 
-export const addToWishlist = async (productId: string) => {
-  const wishlistData = await fetchData<FetchDataResponse>(
-    `api/${userRoutes.wishlist}/add`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Cookie: getCookies(),
-      },
-      body: JSON.stringify({
-        productId,
-      }),
+export const addToWishlist = async (
+  productId: string
+): Promise<ActionResult> => {
+  try {
+    const user = await requireUser()
+    if (typeof productId !== 'string' || !productId) {
+      return { error: 'Missing product' }
     }
-  )
 
-  revalidateTag(wishlistTag)
-  revalidateTag(categoryTag)
-  revalidateTag(typeTag)
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { wishlist: { connect: { id: productId } } },
+    })
 
-  return wishlistData
+    revalidatePath('/', 'layout')
+    return { success: 'Product added to wishlist' }
+  } catch (error) {
+    return toActionError(error, 'Failed to add to wishlist')
+  }
 }

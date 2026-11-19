@@ -23,7 +23,13 @@ export default function TopProduct({
         </div>
         <div className='flex  items-center justify-center'>
           <div className='relative'>
-            <Image width={700} height={700} src={imgUrl} alt={name} />
+            <Image
+              width={700}
+              height={700}
+              src={imgUrl}
+              alt={name}
+              className='aspect-[3/4] w-full object-cover'
+            />
             <span className='absolute bottom-1 left-1 bg-slate-200 px-2 py-1 font-semibold'>
               {subcategory}
             </span>

@@ -131,6 +131,7 @@ model VerificationToken {
   email   String
   token   String   @unique
   expires DateTime
+  userId  String?
 
   @@unique([email, token])
 }

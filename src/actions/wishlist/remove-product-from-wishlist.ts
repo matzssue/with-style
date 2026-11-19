@@ -1,29 +1,27 @@
 'use server'
 
-import { getCookies } from '@/lib/auth/sessionCookies'
-import { fetchData } from '@/lib/helplers/fetchData'
-import { userRoutes } from '@/routes'
-import { FetchDataResponse } from '@/types/data'
+import prisma from '@/lib/prisma'
+import { requireUser } from '@/lib/auth/guards'
+import { ActionResult, toActionError } from '@/lib/action-result'
+import { revalidatePath } from 'next/cache'
 
-import { revalidateTag } from 'next/cache'
-
-export const removeFromWishlist = async (productId: string) => {
-  const wishlistData = await fetchData<FetchDataResponse>(
-    `api/${userRoutes.wishlist}/delete`,
-    {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        Cookie: getCookies(),
-      },
-      body: JSON.stringify({
-        productId,
-      }),
+export const removeFromWishlist = async (
+  productId: string
+): Promise<ActionResult> => {
+  try {
+    const user = await requireUser()
+    if (typeof productId !== 'string' || !productId) {
+      return { error: 'Missing product' }
     }
-  )
 
-  revalidateTag('wishlist')
-  revalidateTag('categoryProducts')
-  revalidateTag('typeProducts')
-  return wishlistData
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { wishlist: { disconnect: { id: productId } } },
+    })
+
+    revalidatePath('/', 'layout')
+    return { success: 'Product removed from wishlist' }
+  } catch (error) {
+    return toActionError(error, 'Failed to remove from wishlist')
+  }
 }
