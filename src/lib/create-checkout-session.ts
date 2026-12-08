@@ -10,12 +10,16 @@ export const createCheckoutSession = (
   stripe.checkout.sessions.create({
     locale: 'en',
     mode: 'payment',
+    // Stripe's minimum is 30 minutes; the expiry webhook removes the pending order.
+    expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
     line_items: mergedProducts.map((product) => ({
       price_data: {
         currency: 'usd',
         unit_amount: Math.round(product.price * 100),
         product_data: {
-          name: product.size ? `${product.name} (${product.size})` : product.name,
+          name: product.size
+            ? `${product.name} (${product.size})`
+            : product.name,
           images: [product.imgUrl],
         },
       },

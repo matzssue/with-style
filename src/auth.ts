@@ -56,7 +56,8 @@ export const {
       if (!token.sub) return token
       const user = await getuserById(token.sub)
 
-      if (!user) return token
+      // Deleted account: drop the session instead of keeping its old role.
+      if (!user) return null
 
       const account = await getAccountByUserId(user.id)
 
