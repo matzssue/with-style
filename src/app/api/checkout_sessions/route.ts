@@ -9,6 +9,10 @@ import { getProductsById } from '@/data/products/get-products-by-id'
 import { calculatePriceWithDiscount } from '@/lib/helplers/calculatePriceWithDiscount'
 import { createCheckoutSession } from '@/lib/create-checkout-session'
 import { getServerStripe } from '@/lib/stripe'
+import { HOUR, consumeRateLimit } from '@/lib/rate-limit'
+
+const MAX_ITEMS_PER_ORDER = 30
+const STALE_PENDING_MS = 24 * HOUR
 
 const paymentSchema = z.object({
   orderData: orderSchema,
@@ -16,12 +20,17 @@ const paymentSchema = z.object({
     .array(
       z.object({
         productId: z.string().min(1),
-        count: z.number().int().min(1).max(99),
+        count: z.number().int().min(1).max(10, 'Up to 10 pieces per product'),
         size: z.string().max(10).nullable(),
       })
     )
     .min(1)
-    .max(50),
+    .max(20)
+    .refine(
+      (items) =>
+        items.reduce((sum, item) => sum + item.count, 0) <= MAX_ITEMS_PER_ORDER,
+      `An order can contain up to ${MAX_ITEMS_PER_ORDER} items`
+    ),
 })
 
 const getOrigin = (request: NextRequest) =>
@@ -34,6 +43,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'User not authenticated' },
         { status: 401 }
+      )
+    }
+
+    if (
+      !(await consumeRateLimit(`checkout:${user.id}`, {
+        limit: 10,
+        windowMs: HOUR,
+      }))
+    ) {
+      return NextResponse.json(
+        { error: 'Too many orders. Try again later.' },
+        { status: 429 }
       )
     }
 
@@ -82,6 +103,15 @@ export async function POST(request: NextRequest) {
       Math.round(
         mergedProducts.reduce((sum, p) => sum + p.price * p.count, 0) * 100
       ) / 100
+
+    // Abandoned checkouts whose expiry webhook never arrived.
+    await prisma.order.deleteMany({
+      where: {
+        userId: user.id,
+        paid: 'pending',
+        createdAt: { lt: new Date(Date.now() - STALE_PENDING_MS) },
+      },
+    })
 
     const order = await prisma.order.create({
       data: {

@@ -11,8 +11,12 @@ import {
   sendVerificationEmail,
 } from '@/lib/auth/mail'
 import { currentUser } from './auth'
+import type { ActionResult } from '@/lib/action-result'
+import { HOUR, consumeRateLimit, tooManyRequests } from '@/lib/rate-limit'
 
-export const settings = async (values: SettingsSchema) => {
+export const settings = async (
+  values: SettingsSchema
+): Promise<ActionResult> => {
   const user = await currentUser()
   if (!user?.id) return { error: 'Unauthorized' }
 
@@ -31,6 +35,14 @@ export const settings = async (values: SettingsSchema) => {
 
   if (canChangeCredentials && email && email !== prismaUser.email) {
     if (!emailAuthEnabled()) return emailAuthDisabledError
+    if (
+      !(await consumeRateLimit(`email-change:${prismaUser.id}`, {
+        limit: 3,
+        windowMs: HOUR,
+      }))
+    ) {
+      return tooManyRequests
+    }
     const existingUser = await getuserByEmail(email)
     if (existingUser) return { error: 'Email already in use' }
 
@@ -38,7 +50,10 @@ export const settings = async (values: SettingsSchema) => {
       email,
       prismaUser.id
     )
-    await sendVerificationEmail(verificationToken.email, verificationToken.token)
+    await sendVerificationEmail(
+      verificationToken.email,
+      verificationToken.token
+    )
     if (data.name) {
       await prisma.user.update({ where: { id: prismaUser.id }, data })
     }
