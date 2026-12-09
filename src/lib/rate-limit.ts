@@ -25,15 +25,21 @@ export const consumeRateLimit = async (
   { limit, windowMs }: Limit
 ) => {
   const now = new Date()
-  await prisma.rateLimit.deleteMany({ where: { resetAt: { lte: now } } })
+  try {
+    await prisma.rateLimit.deleteMany({ where: { resetAt: { lte: now } } })
 
-  const { count } = await prisma.rateLimit.upsert({
-    where: { key },
-    create: { key, resetAt: new Date(now.getTime() + windowMs) },
-    update: { count: { increment: 1 } },
-  })
+    const { count } = await prisma.rateLimit.upsert({
+      where: { key },
+      create: { key, resetAt: new Date(now.getTime() + windowMs) },
+      update: { count: { increment: 1 } },
+    })
 
-  return count <= limit
+    return count <= limit
+  } catch (error) {
+    // Fail open: a missing table or a DB hiccup must not lock everyone out.
+    console.error('Rate limit check failed', error)
+    return true
+  }
 }
 
 /** Counts every key (no short-circuit) and passes only if all are within limits. */
